@@ -1,34 +1,25 @@
-<?php 
+<?php
+
+declare(strict_types=1);
+
 require (__DIR__ . '/autoload.php');
-require (__DIR__ . '/../../views/header.php'); 
+require (__DIR__ . '/../../views/header.php');
 
-$stmtRooms = $database->query("SELECT * FROM rooms");
-$rooms = $stmtRooms->fetchAll(PDO::FETCH_ASSOC);
+use App\Repository\FeatureRepository;
+use App\Repository\RoomRepository;
+use App\Repository\SettingsRepository;
 
-$stmtSettings = $database->query("SELECT discount_percent FROM settings WHERE id = 1");
-$discountPercent = $stmtSettings->fetchColumn();
+$roomRepository = new RoomRepository($database);
+$settingsRepository = new SettingsRepository($database);
+$featureRepository = new FeatureRepository($database);
 
-// Fetch active features and their activity names
-$query = "
-    SELECT 
-    features.*, 
-    activities.name AS activity_name 
-FROM features 
-JOIN activities ON features.activity_id = activities.id 
-WHERE features.active = 1
-ORDER BY activities.id ASC, features.id ASC";
+$rooms = $roomRepository->all();
+$discountPercent = $settingsRepository->getDiscountPercent();
 
-$stmt = $database->query($query);
-$allFeatures = $stmt->fetchAll(PDO::FETCH_ASSOC);
+// Fetch active features grouped by their activity name
+$groupedFeatures = $featureRepository->activeGroupedByActivity();
 
-// Group features by activity name
-$groupedFeatures = [];
-foreach ($allFeatures as $feature) {
-    $groupedFeatures[$feature['activity_name']][] = $feature;
-}
-
-
-$selectedRoomId = $_GET['room_id'] ?? 1;
+$selectedRoomId = (int) ($_GET['room_id'] ?? 1);
 ?>
 
 <main class="booking-container">
@@ -50,8 +41,8 @@ $selectedRoomId = $_GET['room_id'] ?? 1;
                     <label for="room_id">Select Room:</label>
                     <select name="room_id" id="room_id" required>
                         <?php foreach ($rooms as $room): ?>
-                            <option value="<?= $room['id']; ?>" data-price="<?= $room['price']; ?>" <?= $room['id'] == $selectedRoomId ? 'selected' : ''; ?>>
-                                <?= $room['type']; ?> ($<?= $room['price']; ?>/night)
+                            <option value="<?= (int) $room['id']; ?>" data-price="<?= (float) $room['price']; ?>" <?= (int) $room['id'] === $selectedRoomId ? 'selected' : ''; ?>>
+                                <?= htmlspecialchars($room['type']); ?> ($<?= (float) $room['price']; ?>/night)
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -75,18 +66,18 @@ $selectedRoomId = $_GET['room_id'] ?? 1;
                     <?php foreach ($groupedFeatures as $activityName => $features): ?>
                         <div class="activity-group">
                             <h4><?= ucfirst(htmlspecialchars($activityName)); ?></h4>
-                            
+
                             <?php foreach ($features as $feature): ?>
                                 <div class="feature-item">
-                                    <input type="checkbox" 
-                                        name="features[]" 
-                                        class="feature-checkbox" 
-                                        id="feat-<?= $feature['id']; ?>" 
-                                        value="<?= $feature['id']; ?>" 
-                                        data-price="<?= $feature['price']; ?>">
-                                    <label for="feat-<?= $feature['id']; ?>">
-                                        <?= htmlspecialchars($feature['name']); ?> 
-                                        (+$<?= $feature['price']; ?>)
+                                    <input type="checkbox"
+                                        name="features[]"
+                                        class="feature-checkbox"
+                                        id="feat-<?= (int) $feature['id']; ?>"
+                                        value="<?= (int) $feature['id']; ?>"
+                                        data-price="<?= (float) $feature['price']; ?>">
+                                    <label for="feat-<?= (int) $feature['id']; ?>">
+                                        <?= htmlspecialchars($feature['name']); ?>
+                                        (+$<?= (float) $feature['price']; ?>)
                                     </label>
                                 </div>
                             <?php endforeach; ?>
@@ -95,7 +86,7 @@ $selectedRoomId = $_GET['room_id'] ?? 1;
                 </div>
 
                 <div class="loyalty">
-                    <p class="peragraph">Returning guests automatically receive a <br> <strong><?= $discountPercent; ?>% loyalty discount</strong> on their entire booking!</p>
+                    <p class="peragraph">Returning guests automatically receive a <br> <strong><?= (int) $discountPercent; ?>% loyalty discount</strong> on their entire booking!</p>
                     <small>Simply use the same name you used for your previous stay.</small>
                 </div>
                 <div class="summary-box">
@@ -104,21 +95,19 @@ $selectedRoomId = $_GET['room_id'] ?? 1;
                     </div>
                     <button type="submit" class="complete-button">Complete Booking</button>
                 </div>
-        </form>    
+        </form>
     </section>
-    
+
     <section class="rooms-booking">
         <h2>Room Availability - January 2026</h2>
         <?php
-        $rooms = [
-            1 => 'Budget',
-            2 => 'Standard',
-            3 => 'Luxury',
-        ];
-        
-        foreach ($rooms as $roomId => $roomName): ?>
+        // Reuse the rooms already fetched above instead of a hardcoded
+        // id => name map, so this stays in sync with the admin dashboard.
+        $roomNames = array_column($rooms, 'type', 'id');
+
+        foreach ($roomNames as $roomId => $roomName): ?>
             <div class="room">
-                <h3><?= htmlspecialchars($roomName) ?></h3>
+                <h3><?= htmlspecialchars(ucfirst($roomName)) ?></h3>
                 <?php include __DIR__ . '/../../views/calendar.php'; ?>
             </div>
             <?php endforeach; ?>

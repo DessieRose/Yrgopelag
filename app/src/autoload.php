@@ -11,10 +11,11 @@ date_default_timezone_set('UTC');
 // Set the default character encoding to UTF-8.
 mb_internal_encoding('UTF-8');
 
-// Load environment variables from .env file
+// Load Composer's autoloader - also provides the App\* classes via PSR-4.
 require_once __DIR__ . '/../../vendor/autoload.php';
 
-$dotenv = Dotenv\Dotenv::createImmutable(__DIR__ . '/../../'); 
+// Load environment variables from .env file
+$dotenv = Dotenv\Dotenv::createImmutable(__DIR__ . '/../../');
 $dotenv->load();
 
 // Include the helper functions.
@@ -23,17 +24,8 @@ require_once __DIR__ . '/functions.php';
 // Fetch the global configuration array.
 $config = require __DIR__ . '/config.php';
 
-// Setup the database connection.
-$database = new PDO($config['database_path']);
-
-// Enable error mode so exceptions are thrown
-$database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-
-// Set up error handling for the database
-try {
-    // Test the connection
-    $database->query("SELECT 1");
-} catch (PDOException $e) {
-    error_log("Database connection failed: " . $e->getMessage());
-    die("Database connection error. Please check the database configuration.");
-}
+// Set up the database connection. App\Database centralises connection
+// creation and error handling (previously duplicated by every script that
+// needed its own `new PDO(...)`), and hands back a plain PDO instance so
+// existing code (views, functions.php) keeps working unchanged.
+$database = (new \App\Database($config['database_path']))->getConnection();

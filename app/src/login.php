@@ -3,6 +3,7 @@ declare(strict_types=1);
 session_start();
 require (__DIR__ . '/autoload.php');
 
+use App\Auth;
 
 $error = "";
 
@@ -10,9 +11,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = $_POST['username'] ?? '';
     $password = $_POST['password'] ?? '';
 
-    // Check against .env variables
-    if ($username === $_ENV['ISLAND_USER'] && $password === $_ENV['API_KEY']) {
-        $_SESSION['logged_in'] = true;
+    // Check against .env variables (hash_equals avoids leaking a match via timing)
+    if (hash_equals((string) $_ENV['ISLAND_USER'], $username) && hash_equals((string) $_ENV['API_KEY'], $password)) {
+        Auth::login();
         header('Location: admin.php');
         exit;
     } else {
